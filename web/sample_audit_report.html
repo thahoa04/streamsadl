@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>JEPA X-Ray Audit Report — FAIL</title>
+<style>
+:root{--bg:#0b0f14;--panel:#131922;--border:#273244;--text:#e6edf3;--muted:#8b9bb0;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+*{box-sizing:border-box;}body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.5;}
+header{background:#111824;border-bottom:1px solid var(--border);padding:20px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;}
+h1{margin:0;font-size:20px;} .sub{color:var(--muted);font-size:12.5px;font-family:var(--mono);}
+.verdict{font-family:var(--mono);font-size:18px;font-weight:800;padding:8px 18px;border-radius:8px;border:2px solid #f85149;color:#f85149;background:rgba(255,255,255,0.03);}
+main{max-width:1280px;margin:0 auto;padding:22px 28px 40px;}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px;}
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 15px;}
+.kpi .l{font-size:11px;text-transform:uppercase;color:var(--muted);font-family:var(--mono);}
+.kpi .v{font-size:22px;font-weight:700;font-family:var(--mono);margin-top:4px;}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:18px;}
+.card h2{margin:0 0 10px;font-size:15.5px;} .desc{margin:0 0 12px;font-size:12.5px;color:var(--muted);}
+.alert{padding:12px 14px;border-radius:8px;margin-bottom:10px;border-left:4px solid #3fb950;background:rgba(63,185,80,0.08);}
+.alert.crit{border-left-color:#f85149;background:rgba(248,81,73,0.10);}
+.alert.warn{border-left-color:#f0883e;background:rgba(240,136,62,0.10);}
+.a-head{font-family:var(--mono);font-size:12.5px;margin-bottom:4px;} .a-msg{font-size:13.5px;} .a-rec{font-size:12px;color:var(--muted);margin-top:4px;font-family:var(--mono);}
+.badge{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:5px;font-weight:700;}
+.badge.ok{background:rgba(63,185,80,0.2);color:#3fb950;} .badge.crit{background:rgba(248,81,73,0.2);color:#f85149;} .badge.warn{background:rgba(240,136,62,0.2);color:#f0883e;}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);} th{color:var(--muted);font-size:11px;text-transform:uppercase;}
+.bar-wrap{display:inline-block;width:96px;height:10px;background:#202938;border-radius:99px;overflow:hidden;vertical-align:middle;margin-right:8px;}
+.bar-fill{height:100%;} .mono{font-family:var(--mono);font-size:12.5px;}
+</style></head><body>
+<header>
+  <div><h1>JEPA X-Ray · Checkpoint &amp; Collapse Audit Report</h1>
+  <div class="sub">Target: demo_robot_worldmodel_ckpt · Sources: weights_epoch_1.pt · StreamSADL v0.3.0</div></div>
+  <div class="verdict">CI GATE: FAIL</div>
+</header>
+<main>
+  <div class="kpis">
+    <div class="kpi"><div class="l">Critical Alerts</div><div class="v" style="color:#f85149;">3</div></div>
+    <div class="kpi"><div class="l">Warnings</div><div class="v" style="color:#f0883e;">1</div></div>
+    <div class="kpi"><div class="l">Parameters</div><div class="v">798,029</div></div>
+    <div class="kpi"><div class="l">BatchNorm Layers</div><div class="v">1</div></div>
+    <div class="kpi"><div class="l">Normalizers</div><div class="v">1</div></div>
+  </div>
+  <div class="card"><h2>Diagnostic Alerts &amp; Root-Cause Actions</h2><div class="alert crit"><div class="a-head"><span class="badge crit">CRITICAL</span> <code>ACTION_AMPLITUDE_COLLAPSE</code></div><div class="a-msg">Action amplitude collapsed on 3/6 DOFs (lift, elbow, gripper; min span_ratio=0.19 &lt; 0.35).</div><div class="a-rec">Fix: Check action normalizer mismatch, small-dataset overfitting, or multimodal mean-averaging collapse (LeRobot#5082).</div></div><div class="alert warn"><div class="a-head"><span class="badge warn">WARN</span> <code>ACTION_OOD_DRIFT</code></div><div class="a-msg">Predicted actions drift outside demo range on pan (max drift=293.5% of demo span).</div><div class="a-rec">Fix: Run `jepa-xray diff` against a healthy checkpoint to isolate normalizer/encoder shift.</div></div><div class="alert crit"><div class="a-head"><span class="badge crit">CRITICAL</span> <code>DROPOUT_ILLUSION</code></div><div class="a-msg">Train-eval supply gap = +0.444 (k_train=0.450 vs k_eval=0.006) — SADL#16 dropout illusion detected!</div><div class="a-rec">Fix: Wrap the regularizer pass in `with no_dropout(model):` so .train() dropout noise cannot mask .eval() collapse.</div></div><div class="alert crit"><div class="a-head"><span class="badge crit">CRITICAL</span> <code>BN_MEAN_DRIFT</code></div><div class="a-msg">INTACT#19 detected at projector.bn: stored running_mean lags actual pre-BN mean by 12.61 SD (&gt;= 0.5 SD)!</div><div class="a-rec">Fix: Replace BatchNorm1d with GaugeLockedProjector or SyncedChannelNormProjector (0.00 SD mismatch).</div></div></div>
+  <div class='card'><h2>Action Amplitude &amp; OOD Drift Audit (Robot Policy / LeRobot#5082)</h2><p class='desc'>Demo samples: 300 · Eval rollout samples: 200 · Min span ratio: <strong>19.3%</strong> · Max OOD drift: <strong>293.5%</strong></p><table><thead><tr><th>DOF</th><th>Demo Range (Span)</th><th>Pred Range (Span)</th><th>Span Ratio (Pred/Demo)</th><th>OOD Drift</th><th>Status</th></tr></thead><tbody><tr><td><strong>pan</strong></td><td>[-41.8026, -3.3879] (38.4147)</td><td>[-154.5655, -20.2231] (134.3424)</td><td><div class='bar-wrap'><div class='bar-fill' style='width:100.0%;background:#f0883e;'></div></div><span class='mono'>349.7%</span></td><td>293.5%</td><td><span class='badge warn'>OOD DRIFT</span></td></tr><tr><td><strong>lift</strong></td><td>[-28.2877, 127.9554] (156.243)</td><td>[30.3908, 60.5347] (30.1438)</td><td><div class='bar-wrap'><div class='bar-fill' style='width:19.3%;background:#f85149;'></div></div><span class='mono'>19.3%</span></td><td>0.0%</td><td><span class='badge crit'>COLLAPSED</span></td></tr><tr><td><strong>elbow</strong></td><td>[-19.245, 142.4905] (161.7355)</td><td>[45.0563, 80.8358] (35.7794)</td><td><div class='bar-wrap'><div class='bar-fill' style='width:22.1%;background:#f85149;'></div></div><span class='mono'>22.1%</span></td><td>0.0%</td><td><span class='badge crit'>COLLAPSED</span></td></tr><tr><td><strong>wrist_flex</strong></td><td>[-29.6168, 29.876] (59.4929)</td><td>[-19.6455, 19.9128] (39.5583)</td><td><div class='bar-wrap'><div class='bar-fill' style='width:66.5%;background:#3fb950;'></div></div><span class='mono'>66.5%</span></td><td>0.0%</td><td><span class='badge ok'>OK</span></td></tr><tr><td><strong>wrist_roll</strong></td><td>[-44.5554, 44.9472] (89.5026)</td><td>[-34.9906, 34.6374] (69.6279)</td><td><div class='bar-wrap'><div class='bar-fill' style='width:77.8%;background:#3fb950;'></div></div><span class='mono'>77.8%</span></td><td>0.0%</td><td><span class='badge ok'>OK</span></td></tr><tr><td><strong>gripper</strong></td><td>[0.242, 31.8943] (31.6523)</td><td>[12.0001, 18.8535] (6.8534)</td><td><div class='bar-wrap'><div class='bar-fill' style='width:21.6%;background:#f85149;'></div></div><span class='mono'>21.6%</span></td><td>0.0%</td><td><span class='badge crit'>COLLAPSED</span></td></tr></tbody></table></div>
+  <div class='card'><h2>Amplitude-Gated Latent Geometry &amp; Live Diagnostics</h2><p class='mono'>INTACT#19 Live Pre-BN Drift (projector.bn): <strong>12.6077 SD</strong> (median pre-BN std = 0.49201)</p><p class='mono'>SADL#16 Train/Eval Supply Gap: k_train=<strong>0.4495</strong> vs k_eval=<strong>0.0056</strong> (gap = <strong>+0.444</strong>)</p><table><thead><tr><th>Tensor</th><th>Gated RankMe</th><th>Dead Dims (&lt;1e-3)</th><th>Mean Std</th><th>Gate</th></tr></thead><tbody><tr><td><strong>H</strong></td><td>60.3834 (raw 60.3834)</td><td>0.0%</td><td>0.9923</td><td><span class='badge ok'>VALID</span></td></tr><tr><td><strong>Z</strong></td><td>60.1987 (raw 60.1987)</td><td>0.0%</td><td>0.9805</td><td><span class='badge ok'>VALID</span></td></tr></tbody></table></div>
+  <div class='card'><h2>BatchNorm Static Audit (INTACT#19)</h2><table><thead><tr><th>Layer</th><th>Ch</th><th>Mean RMS</th><th>Var Med</th><th>Zero-Var %</th><th>|Mean|/Std</th><th>Batches</th></tr></thead><tbody><tr><td><code>projector.bn</code></td><td>2048</td><td>0.0</td><td>1.0</td><td>0.0%</td><td>0.0 SD</td><td>3732</td></tr></tbody></table></div>
+  <div class='card'><h2>Projector &amp; Policy Head Weight Spectrum</h2><table><thead><tr><th>Weight Tensor</th><th>Shape</th><th>Effective Rank</th><th>Dead Rows %</th><th>RMS</th></tr></thead><tbody><tr><td><code>projector.fc1.weight</code></td><td>[2048, 192]</td><td>189.71 / 192 (99%)</td><td>0.0%</td><td>0.04168</td></tr><tr><td><code>projector.fc2.weight</code></td><td>[192, 2048]</td><td>189.7 / 192 (99%)</td><td>0.0%</td><td>0.01275</td></tr><tr><td><code>action_head.weight</code></td><td>[6, 192]</td><td>5.99 / 6 (100%)</td><td>0.0%</td><td>0.09836</td></tr></tbody></table></div>
+</main></body></html>

@@ -39,6 +39,13 @@ from .scaling import (
     DistributedBlockJointMoments,
     BlockDiagonalStreamSADL,
 )
+from .audit import (
+    audit_checkpoint,
+    diff_checkpoints,
+    analyze_action_span,
+    render_audit_html,
+    load_safetensors_pure,
+)
 
 __all__ = [
     "StreamingJointMoments",
@@ -70,4 +77,9 @@ __all__ = [
     "safe_spd_logdet_branchless",
     "DistributedBlockJointMoments",
     "BlockDiagonalStreamSADL",
+    "audit_checkpoint",
+    "diff_checkpoints",
+    "analyze_action_span",
+    "render_audit_html",
+    "load_safetensors_pure",
 ]
