@@ -1,0 +1,179 @@
+{
+  "benchmark": "Bench 5: NVIDIA CUDA Parity, AMP (fp32/bf16/fp16) & High-D (D=128..512)",
+  "gpu_name": "Tesla T4",
+  "vram_gb": 14.6,
+  "torch_version": "2.14.1+cu130",
+  "cuda_version": "13.0",
+  "tests_run": 13,
+  "tests_passed": true,
+  "elapsed_sec": 60.0,
+  "amp_stability": {
+    "fp32": {
+      "steps": 120,
+      "nan_or_inf_steps": 0,
+      "passed": true,
+      "max_grad_norm": 5.634,
+      "final_loss": 0.1217,
+      "final_supply_k": 0.4473,
+      "final_demand_q": 0.4324,
+      "eval_rankme_h": 116.61,
+      "eval_rankme_z": 67.63,
+      "eval_dead_z_pct": 0.0,
+      "elapsed_sec": 3.52
+    },
+    "bf16": {
+      "steps": 120,
+      "nan_or_inf_steps": 0,
+      "passed": true,
+      "max_grad_norm": 5.565,
+      "final_loss": 0.1172,
+      "final_supply_k": 0.4361,
+      "final_demand_q": 0.4481,
+      "eval_rankme_h": 116.86,
+      "eval_rankme_z": 60.49,
+      "eval_dead_z_pct": 0.0,
+      "elapsed_sec": 1.62
+    },
+    "fp16": {
+      "steps": 120,
+      "nan_or_inf_steps": 0,
+      "passed": true,
+      "max_grad_norm": 5.555,
+      "final_loss": 0.1348,
+      "final_supply_k": 0.4329,
+      "final_demand_q": 0.3977,
+      "eval_rankme_h": 113.93,
+      "eval_rankme_z": 58.98,
+      "eval_dead_z_pct": 0.0,
+      "elapsed_sec": 1.71
+    }
+  },
+  "highd_scaling": {
+    "regularizer_speed": [
+      {
+        "dim": 128,
+        "batch": 4,
+        "streamsadl_ms": 9.392,
+        "vanillasadl_ms": 6.824,
+        "speedup_vs_vanilla": 0.73
+      },
+      {
+        "dim": 128,
+        "batch": 16,
+        "streamsadl_ms": 9.719,
+        "vanillasadl_ms": 7.789,
+        "speedup_vs_vanilla": 0.8
+      },
+      {
+        "dim": 128,
+        "batch": 64,
+        "streamsadl_ms": 11.933,
+        "vanillasadl_ms": 8.404,
+        "speedup_vs_vanilla": 0.7
+      },
+      {
+        "dim": 128,
+        "batch": 256,
+        "streamsadl_ms": 10.691,
+        "vanillasadl_ms": 9.143,
+        "speedup_vs_vanilla": 0.86
+      },
+      {
+        "dim": 256,
+        "batch": 4,
+        "streamsadl_ms": 12.847,
+        "vanillasadl_ms": 7.945,
+        "speedup_vs_vanilla": 0.62
+      },
+      {
+        "dim": 256,
+        "batch": 16,
+        "streamsadl_ms": 10.19,
+        "vanillasadl_ms": 7.979,
+        "speedup_vs_vanilla": 0.78
+      },
+      {
+        "dim": 256,
+        "batch": 64,
+        "streamsadl_ms": 10.44,
+        "vanillasadl_ms": 8.166,
+        "speedup_vs_vanilla": 0.78
+      },
+      {
+        "dim": 256,
+        "batch": 256,
+        "streamsadl_ms": 10.223,
+        "vanillasadl_ms": 7.734,
+        "speedup_vs_vanilla": 0.76
+      },
+      {
+        "dim": 512,
+        "batch": 4,
+        "streamsadl_ms": 16.952,
+        "vanillasadl_ms": 13.039,
+        "speedup_vs_vanilla": 0.77
+      },
+      {
+        "dim": 512,
+        "batch": 16,
+        "streamsadl_ms": 16.664,
+        "vanillasadl_ms": 12.71,
+        "speedup_vs_vanilla": 0.76
+      },
+      {
+        "dim": 512,
+        "batch": 64,
+        "streamsadl_ms": 16.772,
+        "vanillasadl_ms": 12.95,
+        "speedup_vs_vanilla": 0.77
+      },
+      {
+        "dim": 512,
+        "batch": 256,
+        "streamsadl_ms": 16.788,
+        "vanillasadl_ms": 12.677,
+        "speedup_vs_vanilla": 0.76
+      }
+    ],
+    "e2e_4_2m_speed": [
+      {
+        "model_scale": "Medium (4.2M)",
+        "batch": 4,
+        "cuda_ms": 14.22
+      },
+      {
+        "model_scale": "Medium (4.2M)",
+        "batch": 16,
+        "cuda_ms": 14.549
+      },
+      {
+        "model_scale": "Medium (4.2M)",
+        "batch": 64,
+        "cuda_ms": 12.134
+      },
+      {
+        "model_scale": "Medium (4.2M)",
+        "batch": 128,
+        "cuda_ms": 10.965
+      }
+    ],
+    "highd_d256_b16_quality": {
+      "vanilla_sadl": {
+        "dim": 256,
+        "batch": 16,
+        "r2_mean": 0.9524,
+        "r2_std": 0.0007,
+        "rankme_h_mean": 74.58,
+        "rankme_h_std": 0.53
+      },
+      "streamsadl_exact": {
+        "dim": 256,
+        "batch": 16,
+        "r2_mean": 0.961,
+        "r2_std": 0.0008,
+        "rankme_h_mean": 102.4,
+        "rankme_h_std": 0.97
+      }
+    }
+  }
+}

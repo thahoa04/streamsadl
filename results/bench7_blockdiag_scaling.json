@@ -1,0 +1,68 @@
+{
+  "benchmark": "Bench 7: BlockDiagonalStreamSADL Scaling (D=512..4096) & Periodic Rotation",
+  "device": "cpu",
+  "speed_and_memory": [
+    {
+      "dim": 512,
+      "num_groups": 4,
+      "block_dim": 128,
+      "batch": 16,
+      "dense_ms": 11.32,
+      "blockdiag_ms": 5.68,
+      "speedup_vs_dense": 1.99,
+      "dense_cov_mb": 3.0,
+      "blockdiag_cov_mb": 0.75,
+      "mem_reduction_x": 4.0
+    },
+    {
+      "dim": 1024,
+      "num_groups": 8,
+      "block_dim": 128,
+      "batch": 16,
+      "dense_ms": 72.8,
+      "blockdiag_ms": 10.69,
+      "speedup_vs_dense": 6.81,
+      "dense_cov_mb": 12.0,
+      "blockdiag_cov_mb": 1.5,
+      "mem_reduction_x": 8.0
+    },
+    {
+      "dim": 2048,
+      "num_groups": 16,
+      "block_dim": 128,
+      "batch": 16,
+      "dense_ms": null,
+      "blockdiag_ms": 13.31,
+      "speedup_vs_dense": null,
+      "dense_cov_mb": 48.0,
+      "blockdiag_cov_mb": 3.0,
+      "mem_reduction_x": 16.0
+    },
+    {
+      "dim": 4096,
+      "num_groups": 32,
+      "block_dim": 128,
+      "batch": 16,
+      "dense_ms": null,
+      "blockdiag_ms": 29.28,
+      "speedup_vs_dense": null,
+      "dense_cov_mb": 192.0,
+      "blockdiag_cov_mb": 6.0,
+      "mem_reduction_x": 32.0
+    }
+  ],
+  "cross_block_decorrelation_d512": {
+    "dim": 512,
+    "batch": 16,
+    "num_groups": 8,
+    "steps": 180,
+    "rotations": 12,
+    "init_gated_rankme_h": 31.93,
+    "final_gated_rankme_h": 151.68,
+    "init_gated_rankme_z": 31.77,
+    "final_gated_rankme_z": 68.0,
+    "final_dead_h_pct": 0.0,
+    "final_dead_z_pct": 0.0,
+    "global_off_diag_corr_rms": 0.4469
+  }
+}
