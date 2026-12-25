@@ -13,6 +13,7 @@ from .regularizers import (
 )
 from .projector import (
     GaugeLockedProjector,
+    SyncedChannelNormProjector,
     StandardBNProjector,
     RMSNormNoAffine,
     BoundedLayerNorm,
@@ -50,6 +51,7 @@ __all__ = [
     "sylvester_canonical_capacity",
     "schur_canonical_capacity",
     "GaugeLockedProjector",
+    "SyncedChannelNormProjector",
     "StandardBNProjector",
     "RMSNormNoAffine",
     "BoundedLayerNorm",

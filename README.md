@@ -12,7 +12,7 @@
 
 ## Core Technical Contributions
 
-- **`GaugeLockedProjector` (0 BatchNorm) + Log-Energy Mean Lock:** Replaces `BatchNorm1d` with bias-free `Linear -> RMSNormNoAffine -> GELU -> Linear` paired with $\mathcal{L}_\mu = \frac{1}{2}\log(1 + \frac{1}{D}\|\mu_h\|^2)$ (strictly bounded gradient $\le 0.5$ everywhere: never explodes as $v \to 0$ and never vanishes on fixed-camera static-background scenes where $\|\mu_h\|^2 \gg v$) — guaranteeing **`0.000 SD`** train/eval mismatch unconditionally.
+- **`GaugeLockedProjector` & `SyncedChannelNormProjector` (`0` `BatchNorm1d` train/eval shift):** Replaces `BatchNorm1d` either with bias-free `Linear -> RMSNormNoAffine -> GELU -> Linear` (paired with configurable upstream mean-lock: `mean_lock_mode="energy_ratio"` default for online continual domain shifts, `"log_energy"` for fixed-camera static-background scenes, or `"hybrid"`) or with `SyncedChannelNormProjector` (per-channel equalization using identical `(running_mean, running_var)` in both `.train()` and `.eval()`) — guaranteeing **`0.000 SD`** train/eval mismatch unconditionally.
 - **`StreamingJointMoments` (v3 — Bessel-Unbiased Within-Batch Pooled EMA):** Pools unbiased within-batch sample covariances $S_b = \frac{1}{N-1}\tilde{X}_b^\top \tilde{X}_b$ across batches. Eliminates both `float32` catastrophic cancellation (`M2 - mu·mu^T`) **and** the ***Temporal Mean-Drift Illusion*** we discovered in Chan's inter-step merge (`z_var_batch = 0.00000` while `z_var_stream = 0.77251`). Unconditionally Joint-PSD for all $N \ge 2$.
 - **Scale-Normalized Sylvester Factorized LogDet (`sylvester_canonical_capacity`):** Matches official Cholesky+`solve_triangular` `SADL` to $< 10^{-12}$ (`float64`) and $< 10^{-4}$ across scale $10^{-3}..10^4$ (`float32`), unlocking an exact analytical $S^{-1}$ VJP in **native Apple MLX**.
 - **`BlockDiagonalStreamSADL` + `torch.compile(fullgraph=True)` + 2-Pass DDP (`v0.2`):** Scales to foundation-model widths **`D = 2048..4096`** (`O(D^3/G^2)` compute, `16×–32×` less RAM) with periodic random permutation, branchless GPU `cholesky_ex` LogDet (zero graph breaks), and exact 2-Pass Global-Mean-First DDP synchronization.
@@ -116,7 +116,7 @@ Verified directly on Google Colab NVIDIA Tesla T4 (`14/14` non-MLX unit tests PA
 ## Quick Start & Reproduction
 
 ```bash
-# 1. Run all 18 unit tests (CPU + Apple MPS + MLX parity + torch.compile fullgraph + D=2048 BlockDiag + amplitude gate)
+# 1. Run all 20 unit tests (CPU + Apple MPS + MLX parity + torch.compile fullgraph + D=2048 BlockDiag + SyncedChannelNorm + amplitude gate)
 python3 -m unittest discover -s tests -v
 
 # 2. Reproduce any benchmark
@@ -137,7 +137,8 @@ open web/index.html
 from streamsadl import StreamSADL, GaugeLockedProjector, no_dropout, JEPAXRayProfiler
 
 projector = GaugeLockedProjector(in_dim=192, hidden_dim=2048, out_dim=192)
-reg = StreamSADL(dim_h=192, dim_z=192, delta=1e-3, mean_lock_weight=0.5)
+reg = StreamSADL(dim_h=192, dim_z=192, delta=1e-3, mean_lock_mode='energy_ratio')
+# For fixed-camera static-background scenes (Bench 6): mean_lock_mode='log_energy' or SyncedChannelNormProjector
 # For foundation-model widths (D=1024..4096, torch.compile fullgraph + DDP):
 # from streamsadl import BlockDiagonalStreamSADL
 # reg = BlockDiagonalStreamSADL(dim_h=4096, dim_z=4096, num_groups=32, perm_period=64)

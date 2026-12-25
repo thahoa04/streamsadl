@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "streamsadl"
-version = "0.2.0"
+version = "0.2.1"
 description = "Gauge-Locked, Dropout-Invariant, and Streaming-Covariance Supply-Demand Regularization for BatchNorm-Free and Online Continual JEPA World Models (PyTorch + Apple MLX)"
 readme = "README.md"
 license = {text = "MIT"}

@@ -80,6 +80,61 @@ class GaugeLockedProjector(nn.Module):
         return self.fc2(x)
 
 
+class SyncedChannelNormProjector(nn.Module):
+    """Per-channel running-stat projector with ZERO train/eval mismatch (``INTACT#19`` immune).
+
+    Combines per-channel equalization (critical for fixed-camera static-background scenes
+    where moving-object channels have smaller initial variance than background channels)
+    with **identical** normalization in ``.train()`` and ``.eval()``: both modes normalize
+    using the stored ``(running_mean, running_var)`` buffers rather than switching between
+    batch statistics and lagging EMA buffers at checkpoint save time.
+    """
+
+    def __init__(
+        self,
+        in_dim: int,
+        hidden_dim: int = 512,
+        out_dim: int | None = None,
+        *,
+        momentum: float = 0.2,
+        eps: float = 1e-3,
+        activation: str = "gelu",
+    ) -> None:
+        super().__init__()
+        out_dim = int(out_dim if out_dim is not None else in_dim)
+        self.in_dim = int(in_dim)
+        self.hidden_dim = int(hidden_dim)
+        self.out_dim = out_dim
+        self.momentum = float(momentum)
+        self.eps = float(eps)
+
+        self.fc1 = nn.Linear(self.in_dim, self.hidden_dim, bias=False)
+        self.act: nn.Module = nn.GELU() if activation == "gelu" else nn.SiLU()
+        self.fc2 = nn.Linear(self.hidden_dim, self.out_dim, bias=True)
+        self.register_buffer("running_mean", torch.zeros(self.hidden_dim, dtype=torch.float32))
+        self.register_buffer("running_var", torch.ones(self.hidden_dim, dtype=torch.float32))
+        self.register_buffer("initialized", torch.tensor(False))
+
+    def forward(self, h: torch.Tensor) -> torch.Tensor:
+        u = self.fc1(h)
+        if self.training:
+            with torch.no_grad():
+                u_flat = u.detach().float().reshape(-1, u.size(-1))
+                bm = u_flat.mean(dim=0)
+                bv = u_flat.var(dim=0, unbiased=False) if u_flat.size(0) > 1 else torch.ones_like(bm)
+                if not bool(self.initialized.item()):
+                    self.running_mean.copy_(bm)
+                    self.running_var.copy_(bv)
+                    self.initialized.fill_(True)
+                else:
+                    self.running_mean.mul_(1.0 - self.momentum).add_(bm, alpha=self.momentum)
+                    self.running_var.mul_(1.0 - self.momentum).add_(bv, alpha=self.momentum)
+        rm = self.running_mean.to(u.dtype)
+        rv = self.running_var.to(u.dtype)
+        u_norm = (u - rm) / torch.sqrt(rv + self.eps)
+        return self.fc2(self.act(u_norm))
+
+
 class StandardBNProjector(nn.Module):
     """Classic INTACT/LeWM-style ``Linear -> BatchNorm1d -> GELU -> Linear`` projector (baseline)."""
 

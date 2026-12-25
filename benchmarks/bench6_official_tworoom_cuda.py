@@ -336,6 +336,7 @@ def run_tworoom_regime(
                 demand_weight=0.5,
                 supply_weight=0.2,
                 mean_lock_weight=0.5,
+                mean_lock_mode="log_energy",
                 delta=1e-3,
                 adaptive_delta=False,
                 target_window=384,

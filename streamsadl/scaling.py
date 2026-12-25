@@ -310,6 +310,7 @@ class BlockDiagonalStreamSADL(nn.Module):
         demand_weight: float = 0.2,
         supply_weight: float = 0.1,
         mean_lock_weight: float = 0.05,
+        mean_lock_mode: str = "energy_ratio",
         demand_alpha: float = 0.5,
         ridge: float = 1e-3,
         snr: float = 9.0,
@@ -332,6 +333,9 @@ class BlockDiagonalStreamSADL(nn.Module):
         self.demand_weight = float(demand_weight)
         self.supply_weight = float(supply_weight)
         self.mean_lock_weight = float(mean_lock_weight)
+        if mean_lock_mode not in {"energy_ratio", "log_energy", "hybrid"}:
+            raise ValueError(f"Unknown mean_lock_mode: {mean_lock_mode!r}")
+        self.mean_lock_mode = str(mean_lock_mode)
         self.demand_alpha = float(demand_alpha)
         self.ridge = float(ridge)
         self.snr = float(snr)
@@ -441,8 +445,16 @@ class BlockDiagonalStreamSADL(nn.Module):
             supply_k = torch.minimum(h_exc, chan_cap)
             supply_gap = F.relu(-torch.log(supply_k + self.eps) - dem_fe)
 
-            # 4. Log-Energy Upstream Mean Lock
-            mean_lock_loss = 0.5 * torch.log1p(mu_h.square().mean())
+            # 4. Upstream Mean Lock (matches StreamSADL mean_lock_mode identically)
+            h_mean_energy = mu_h.square().mean()
+            if self.mean_lock_mode == "energy_ratio":
+                h_var_energy = cov_h.diagonal(dim1=-2, dim2=-1).mean().clamp_min(0.0)
+                mean_lock_loss = h_mean_energy / (h_var_energy + h_mean_energy + 1e-4)
+            elif self.mean_lock_mode == "log_energy":
+                mean_lock_loss = 0.5 * torch.log1p(h_mean_energy)
+            else:
+                h_var_energy = cov_h.diagonal(dim1=-2, dim2=-1).mean().clamp_min(0.0)
+                mean_lock_loss = 0.5 * (h_mean_energy / (h_var_energy + h_mean_energy + 1e-4)) + 0.5 * torch.log1p(h_mean_energy)
 
             total_loss = (
                 self.demand_weight * demand_loss

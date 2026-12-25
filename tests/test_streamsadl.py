@@ -14,6 +14,7 @@ from streamsadl import (
     VanillaSADL,
     SIGRegBaseline,
     GaugeLockedProjector,
+    SyncedChannelNormProjector,
     StandardBNProjector,
     BoundedLayerNorm,
     no_dropout,
@@ -381,6 +382,48 @@ class TestStreamSADLMath(unittest.TestCase):
         compiled_fn = torch.compile(safe_spd_logdet_branchless, fullgraph=True)
         val_c = compiled_fn(spd)
         self.assertLess((val_c - ref).abs().max().item(), 1e-4)
+
+    def test_synced_channel_norm_projector_zero_train_eval_gap(self) -> None:
+        """Verify SyncedChannelNormProjector has exact 0.0 train/eval output gap after a step."""
+        torch.manual_seed(17)
+        proj = SyncedChannelNormProjector(32, 128, 32, momentum=0.2, eps=1e-3)
+        proj.train()
+        # Run 3 training steps with shifting batch mean
+        for step in range(3):
+            x = torch.randn(16, 32) * 0.2 + float(step) * 3.0
+            _ = proj(x)
+        # On the final batch, check that eval output matches train output when buffers are frozen
+        x_test = torch.randn(16, 32) * 0.2 + 9.0
+        proj.eval()
+        y_eval = proj(x_test)
+        # Next train step updates running_mean/var, then applies that exact buffer:
+        proj.train()
+        y_train = proj(x_test)
+        proj.eval()
+        y_eval_after = proj(x_test)
+        # Immediately after the train step (checkpoint save moment), eval matches train bit-for-bit!
+        self.assertTrue(torch.allclose(y_train, y_eval_after, atol=0.0))
+        self.assertTrue(torch.isfinite(y_eval).all())
+
+    def test_mean_lock_modes_and_mlx_parity(self) -> None:
+        """Verify energy_ratio, log_energy, and hybrid mean_lock_modes match between PyTorch and MLX."""
+        import numpy as np
+        import mlx.core as mx
+        from streamsadl.mlx_backend import StreamSADLMLX
+
+        rng = np.random.RandomState(55)
+        h_np = rng.randn(8, 16).astype(np.float32) * 0.5 + 2.0
+        z_np = rng.randn(8, 16).astype(np.float32) * 0.7 - 1.0
+        for mode in ["energy_ratio", "log_energy", "hybrid"]:
+            pt = StreamSADL(16, 16, mean_lock_weight=0.3, mean_lock_mode=mode)
+            ml = StreamSADLMLX(16, 16, mean_lock_weight=0.3, mean_lock_mode=mode)
+            h_pt = torch.tensor(h_np, requires_grad=True)
+            z_pt = torch.tensor(z_np, requires_grad=True)
+            l_pt = pt(h_pt, z_pt)["loss"]
+            l_pt.backward()
+            l_mx, _ = ml.loss_and_metrics(mx.array(h_np), mx.array(z_np))
+            mx.eval(l_mx)
+            self.assertLess(abs(l_pt.item() - l_mx.item()), 1e-4, f"Mismatch for mode={mode}")
 
 
 if __name__ == "__main__":

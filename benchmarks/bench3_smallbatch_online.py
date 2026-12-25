@@ -562,7 +562,8 @@ def run_online_adaptation(
         opt = torch.optim.AdamW(params, lr=1.5e-3, weight_decay=1e-4)
         reg = StreamSADL(
             dim_h=96, dim_z=64, demand_weight=0.2, supply_weight=0.15, mean_lock_weight=0.05,
-            delta=1e-3, adaptive_delta=True, target_window=128, grad_scale_mode="sqrt",
+            mean_lock_mode="energy_ratio", delta=1e-3, delta_max=0.25, adaptive_delta=True,
+            target_window=128, grad_scale_mode="sqrt",
         ).to(device)
     elif method == "streamsadl_lora_anchor":
         # Freeze base weights W_0, inject LoRA+bias adapters + lightweight LN affine calibration
@@ -578,7 +579,8 @@ def run_online_adaptation(
         opt = torch.optim.AdamW(params, lr=2.5e-3, weight_decay=1e-4)
         reg = StreamSADL(
             dim_h=96, dim_z=64, demand_weight=0.2, supply_weight=0.15, mean_lock_weight=0.05,
-            delta=1e-3, adaptive_delta=True, target_window=128, grad_scale_mode="sqrt",
+            mean_lock_mode="energy_ratio", delta=1e-3, delta_max=0.25, adaptive_delta=True,
+            target_window=128, grad_scale_mode="sqrt",
         ).to(device)
     else:
         raise ValueError(method)

@@ -83,9 +83,11 @@ Earlier energy-ratio mean locks suffer two opposite extremes:
 - $\|\mu_h\|^2 / \bar{v}_h$ explodes ($200\times$) when $\bar{v}_h \to 0$ during abrupt domain shifts (Bench 3B).
 - $m / (v + m + \epsilon)$ with $m = \frac{1}{D}\|\mu_h\|^2$ stays bounded in $[0, 1]$ but saturates with vanishing gradient $\partial/\partial m = \frac{v+\epsilon}{(v+m+\epsilon)^2} \approx 6 \times 10^{-4}$ on static-background fixed-camera video (`TwoRoom`, tabletop robotics) where $m \approx 1.0 \gg v \approx 5\times 10^{-4}$ at initialization.
 
-**Solution (`v0.2`):**
-$$\mathcal{L}_\mu(\mu_h) = \frac{1}{2}\log\!\left(1 + \frac{1}{D}\|\mu_h\|_2^2\right)$$
-Its gradient magnitude with respect to the RMS mean $r = \|\mu_h\|_2 / \sqrt{D}$ is $\frac{r}{1 + r^2} \le \frac{1}{2}$ **uniformly over all $r \in [0, \infty)$** (zero explosion when $v \to 0$ or $r = 10^4$, yet $O(1)$ restoring force at $r \approx 1$ regardless of $v$, breaking the fixed-camera DC bias without BatchNorm).
+**Solution (`v0.2.1` — Configurable `mean_lock_mode` + `SyncedChannelNormProjector`):**
+- `mean_lock_mode="energy_ratio"` (default): $m / (v + m + 10^{-4})$ — preserves active variance-expansion ($\partial/\partial v < 0$) required for online continual domain shifts (Bench 3B, 100% exact 5-seed reproduction).
+- `mean_lock_mode="log_energy"`: $\mathcal{L}_\mu(\mu_h) = \frac{1}{2}\log\!\left(1 + \frac{1}{D}\|\mu_h\|_2^2\right)$ — gradient magnitude $\frac{r}{1+r^2} \le \frac{1}{2}$ uniformly over all $r \in [0, \infty)$, breaking fixed-camera DC saturation (Bench 6 `tworoom.h5`) without exploding as $v \to 0$.
+- `mean_lock_mode="hybrid"`: $0.5 \cdot \text{energy\_ratio} + 0.5 \cdot \log(1 + m)$.
+- **`SyncedChannelNormProjector`:** Per-channel normalization using the **identical** `(running_mean, running_var)` buffers in both `.train()` and `.eval()` — achieving per-channel moving-object sensitivity with bit-exact `0.000 SD` train/eval gap.
 
 ### 6.2 Anti-Collapse Ceiling on `adaptive_delta`
 Near $v \to 0$, the radial repulsion slope of `StreamSpectralDemand` scales as $\frac{1}{2}(1 - (v+\delta)^{-1})$. Allowing `adaptive_delta` to reach $\delta_{\max} = 0.25$ weakens zero-repulsion by $333\times$ relative to $\delta = 10^{-3}$, permitting unnormalized MSE prediction losses to crush $\operatorname{std}(Z) < 10^{-3}$. Capping default $\delta_{\max} = 0.05$ (below the analytical instability threshold $\delta_{\text{crit}} \approx 0.0698$) and gating `RankMe` via `compute_effective_rank_gated` prevents silent noise-floor illusions.

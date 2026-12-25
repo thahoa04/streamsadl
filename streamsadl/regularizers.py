@@ -205,6 +205,7 @@ class StreamSADL(nn.Module):
         demand_weight: float = 0.2,
         supply_weight: float = 0.1,
         mean_lock_weight: float = 0.05,
+        mean_lock_mode: str = "energy_ratio",
         demand_alpha: float = 0.5,
         ridge: float = 1e-3,
         snr: float = 9.0,
@@ -218,11 +219,14 @@ class StreamSADL(nn.Module):
         eps: float = 1e-8,
     ) -> None:
         super().__init__()
+        if mean_lock_mode not in {"energy_ratio", "log_energy", "hybrid"}:
+            raise ValueError(f"Unknown mean_lock_mode: {mean_lock_mode!r}")
         self.dim_h = int(dim_h)
         self.dim_z = int(dim_z)
         self.demand_weight = float(demand_weight)
         self.supply_weight = float(supply_weight)
         self.mean_lock_weight = float(mean_lock_weight)
+        self.mean_lock_mode = str(mean_lock_mode)
         self.demand_alpha = float(demand_alpha)
         self.ridge = float(ridge)
         self.snr = float(snr)
@@ -322,13 +326,22 @@ class StreamSADL(nn.Module):
             # One-sided log-free-energy supply bridge (active ONLY when supply_k < demand_q)
             supply_gap = F.relu(-torch.log(supply_k + self.eps) - demand_free_energy)
 
-            # 4. Log-Energy Upstream Mean-Lock Gauge Penalty: 0.5 * log(1 + ||mu_h||^2 / D).
-            #    Strictly bounded gradient norm (<= 0.5 everywhere on R^D):
-            #      - Never explodes when var -> 0 under severe domain shift (unlike ||mu||^2 / var).
-            #      - Never suffers vanishing gradient when ||mu||^2 >> var on static-background
-            #        fixed-camera scenes like TwoRoom/tabletop robotics (unlike m / (v + m)).
+            # 4. Upstream Mean-Lock Gauge Penalty:
+            #    - "energy_ratio" (default): m / (v + m + 1e-4) in [0, 1]. Actively expands
+            #      variance v (d/dv < 0) during online domain shifts (Bench 3B) without exploding.
+            #    - "log_energy": 0.5 * log(1 + m). Strictly bounded gradient <= 0.5 everywhere;
+            #      immune to fixed-camera static-background saturation when m >> v (Bench 6).
+            #    - "hybrid": 0.5 * energy_ratio + 0.5 * log1p(m).
             h_mean_energy = stats["mu_h"].square().mean()
-            mean_lock_loss = 0.5 * torch.log1p(h_mean_energy)
+            if self.mean_lock_mode == "energy_ratio":
+                h_var_energy = stats["cov_h"].diagonal().mean().clamp_min(0.0)
+                mean_lock_loss = h_mean_energy / (h_var_energy + h_mean_energy + 1e-4)
+            elif self.mean_lock_mode == "log_energy":
+                mean_lock_loss = 0.5 * torch.log1p(h_mean_energy)
+            else:
+                h_var_energy = stats["cov_h"].diagonal().mean().clamp_min(0.0)
+                ratio = h_mean_energy / (h_var_energy + h_mean_energy + 1e-4)
+                mean_lock_loss = 0.5 * ratio + 0.5 * torch.log1p(h_mean_energy)
 
             total_loss = (
                 self.demand_weight * demand_loss

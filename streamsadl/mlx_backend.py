@@ -90,6 +90,7 @@ class StreamSADLMLX:
         demand_weight: float = 0.2,
         supply_weight: float = 0.1,
         mean_lock_weight: float = 0.05,
+        mean_lock_mode: str = "energy_ratio",
         demand_alpha: float = 0.5,
         ridge: float = 1e-3,
         snr: float = 9.0,
@@ -98,11 +99,14 @@ class StreamSADLMLX:
         grad_scale_mode: str = "exact",
         eps: float = 1e-8,
     ) -> None:
+        if mean_lock_mode not in {"energy_ratio", "log_energy", "hybrid"}:
+            raise ValueError(f"Unknown mean_lock_mode: {mean_lock_mode!r}")
         self.dim_h = int(dim_h)
         self.dim_z = int(dim_z)
         self.demand_weight = float(demand_weight)
         self.supply_weight = float(supply_weight)
         self.mean_lock_weight = float(mean_lock_weight)
+        self.mean_lock_mode = str(mean_lock_mode)
         self.demand_alpha = float(demand_alpha)
         self.ridge = float(ridge)
         self.snr = float(snr)
@@ -211,7 +215,15 @@ class StreamSADLMLX:
         supply_gap = mx.maximum(-mx.log(supply_k + self.eps) - dem_fe, 0.0)
 
         h_mean_energy = mx.mean(mu_h * mu_h)
-        mean_lock = 0.5 * mx.log1p(h_mean_energy)
+        if self.mean_lock_mode == "energy_ratio":
+            h_var_energy = mx.maximum(mx.mean(mx.diag(cov_h)), 0.0)
+            mean_lock = h_mean_energy / (h_var_energy + h_mean_energy + 1e-4)
+        elif self.mean_lock_mode == "log_energy":
+            mean_lock = 0.5 * mx.log1p(h_mean_energy)
+        else:
+            h_var_energy = mx.maximum(mx.mean(mx.diag(cov_h)), 0.0)
+            ratio = h_mean_energy / (h_var_energy + h_mean_energy + 1e-4)
+            mean_lock = 0.5 * ratio + 0.5 * mx.log1p(h_mean_energy)
 
         total_loss = (
             self.demand_weight * demand_loss
